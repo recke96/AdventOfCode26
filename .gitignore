@@ -1,0 +1,11 @@
+/target
+.direnv/
+# AoC inputs should not be published
+/inputs/
+
+
+# Added by cargo
+#
+# already existing elements were commented out
+
+#/target
