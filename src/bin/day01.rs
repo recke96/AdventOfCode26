@@ -1,4 +1,4 @@
-use std::{collections::HashMap, error::Error, fs};
+use std::{collections::HashMap, error::Error, fs, mem::swap};
 
 #[derive(Eq, Hash, PartialEq, Debug)]
 struct Id(u32);
@@ -21,15 +21,17 @@ fn find3<F: Fn(&u32, &u32) -> bool>(data: &Input, initial: u32, predicate: F) ->
     let mut c = (&Id(0), &initial);
 
     for tuple in data.iter() {
-        if predicate(tuple.1, a.1) {
-            c = b;
-            b = a;
-            a = tuple;
-        } else if predicate(tuple.1, b.1) {
-            c = b;
-            b = tuple;
-        } else if predicate(tuple.1, c.1) {
+        if predicate(tuple.1, c.1) {
             c = tuple;
+        } else {
+            // short circuit the most common case
+            continue;
+        }
+        if predicate(c.1, b.1) {
+            swap(&mut c, &mut b);
+        }
+        if predicate(b.1, a.1) {
+            swap(&mut b, &mut a);
         }
     }
 
