@@ -1,56 +1,75 @@
-use std::{collections::HashMap, error::Error, fs, mem::swap};
+use std::{cmp::Ordering, collections::HashMap, error::Error, fs};
 
-#[derive(Eq, Hash, PartialEq, Debug)]
+#[derive(Eq, Hash, PartialEq, PartialOrd, Ord, Copy, Clone, Debug)]
 struct Id(u32);
 
-type Input = HashMap<Id, u32>;
+#[derive(Eq, Hash, PartialEq, PartialOrd, Ord, Debug)]
+struct FreqId {
+    f: u32,
+    id: Id,
+}
+
+type Input = Vec<FreqId>;
 
 fn parse(input: &str) -> Result<Input, std::num::ParseIntError> {
     let mut counts: HashMap<Id, u32> = HashMap::new();
     for l in input.lines() {
         let id = l.trim().parse().map(Id)?;
-        *counts.entry(id).or_insert(0) += 1
+        *counts.entry(id).or_default() += 1;
     }
 
-    Ok(counts)
+    Ok(counts
+        .into_iter()
+        .map(|(k, v)| FreqId { id: k, f: v })
+        .collect())
 }
 
-fn find3<F: Fn(&u32, &u32) -> bool>(data: &Input, initial: u32, predicate: F) -> u32 {
-    let mut a = (&Id(0), &initial);
-    let mut b = (&Id(0), &initial);
-    let mut c = (&Id(0), &initial);
+fn top3(data: &Input, order: Ordering) -> Result<[Id; 3], &'static str> {
+    let mut iter = data.iter();
 
-    for tuple in data.iter() {
-        if predicate(tuple.1, c.1) {
-            c = tuple;
-        } else {
-            // short circuit the most common case
+    let mut top = [
+        iter.next().ok_or("expected >=3, got 0")?,
+        iter.next().ok_or("expected >=3, got 1")?,
+        iter.next().ok_or("expected >=3, got 2")?,
+    ];
+
+    top.sort();
+    if order == Ordering::Greater {
+        top.reverse(); // brings the greates value to idx 0
+    }
+
+    for tuple in iter {
+        if tuple.cmp(top[2]) != order {
+            // doesn't "beat" top 3 - skipping
             continue;
         }
-        if predicate(c.1, b.1) {
-            swap(&mut c, &mut b);
+        top[2] = tuple;
+        if top[2].cmp(top[1]) == order {
+            top.swap(2, 1);
         }
-        if predicate(b.1, a.1) {
-            swap(&mut b, &mut a);
+        if top[1].cmp(top[0]) == order {
+            top.swap(1, 0);
         }
     }
 
-    a.0.0 * b.0.0 * c.0.0
+    Ok(top.map(|f| f.id))
 }
 
-fn part1(data: &Input) -> u32 {
-    find3(data, 0, |a, b| a > b)
+fn part1(data: &Input) -> Result<u32, &str> {
+    let [a, b, c] = top3(data, Ordering::Greater)?;
+    Ok(a.0 * b.0 * c.0)
 }
 
-fn part2(data: &Input) -> u32 {
-    find3(data, u32::MAX, |a, b| a < b)
+fn part2(data: &Input) -> Result<u32, &str> {
+    let [a, b, c] = top3(data, Ordering::Less)?;
+    Ok(a.0 * b.0 * c.0)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day01.txt")?;
     let data = parse(&input)?;
-    println!("part 1: {}", part1(&data));
-    println!("part 2: {}", part2(&data));
+    println!("part 1: {}", part1(&data)?);
+    println!("part 2: {}", part2(&data)?);
     Ok(())
 }
 
@@ -85,12 +104,12 @@ mod tests {
     #[test]
     fn part1_example() {
         let data = parse(EXAMPLE).unwrap();
-        assert_eq!(part1(&data), 186276);
+        assert_eq!(part1(&data).unwrap(), 186_276);
     }
 
     #[test]
     fn part2_example() {
         let data = parse(EXAMPLE).unwrap();
-        assert_eq!(part2(&data), 193050);
+        assert_eq!(part2(&data).unwrap(), 193_050);
     }
 }
