@@ -1,67 +1,47 @@
 use std::{collections::HashMap, error::Error, fs};
 
-type Input = Vec<u32>;
+#[derive(Eq, Hash, PartialEq, Debug)]
+struct Id(u32);
+
+type Input = HashMap<Id, u32>;
 
 fn parse(input: &str) -> Result<Input, std::num::ParseIntError> {
-    input.lines().map(|l| l.trim().parse()).collect()
+    let mut counts: HashMap<Id, u32> = HashMap::new();
+    for l in input.lines() {
+        let id = l.trim().parse().map(Id)?;
+        *counts.entry(id).or_insert(0) += 1
+    }
+
+    Ok(counts)
+}
+
+fn find3<F: Fn(&u32, &u32) -> bool>(data: &Input, initial: u32, predicate: F) -> u32 {
+    let mut a = (&Id(0), &initial);
+    let mut b = (&Id(0), &initial);
+    let mut c = (&Id(0), &initial);
+
+    for tuple in data.iter() {
+        if predicate(tuple.1, a.1) {
+            c = b;
+            b = a;
+            a = tuple;
+        } else if predicate(tuple.1, b.1) {
+            c = b;
+            b = tuple;
+        } else if predicate(tuple.1, c.1) {
+            c = tuple;
+        }
+    }
+
+    a.0.0 * b.0.0 * c.0.0
 }
 
 fn part1(data: &Input) -> u32 {
-    let mut counts: HashMap<u32, u32> = HashMap::new();
-    for id in data.iter() {
-        *counts.entry(*id).or_insert(0) += 1
-    }
-
-    let mut a: (&u32, &u32) = (&0, &0);
-    let mut b: (&u32, &u32) = (&0, &0);
-    let mut c: (&u32, &u32) = (&0, &0);
-
-    for tuple in counts.iter() {
-        match tuple.1 {
-            x if x > a.1 => {
-                c = b;
-                b = a;
-                a = tuple
-            }
-            x if x > b.1 => {
-                c = b;
-                b = tuple;
-            }
-            x if x > c.1 => c = tuple,
-            _ => {}
-        }
-    }
-
-    a.0 * b.0 * c.0
+    find3(data, 0, |a, b| a > b)
 }
 
 fn part2(data: &Input) -> u32 {
-    let mut counts: HashMap<u32, u32> = HashMap::new();
-    for id in data.iter() {
-        *counts.entry(*id).or_insert(0) += 1
-    }
-
-    let mut a: (&u32, &u32) = (&0, &u32::MAX);
-    let mut b: (&u32, &u32) = (&0, &u32::MAX);
-    let mut c: (&u32, &u32) = (&0, &u32::MAX);
-
-    for tuple in counts.iter() {
-        match tuple.1 {
-            x if x < a.1 => {
-                c = b;
-                b = a;
-                a = tuple
-            }
-            x if x < b.1 => {
-                c = b;
-                b = tuple;
-            }
-            x if x < c.1 => c = tuple,
-            _ => {}
-        }
-    }
-
-    a.0 * b.0 * c.0
+    find3(data, u32::MAX, |a, b| a < b)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
