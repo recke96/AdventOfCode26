@@ -57,14 +57,15 @@ fn parse(input: &str) -> Result<Input, String> {
 }
 
 fn part1(data: &Input) -> u32 {
-    let first_hop = Waypoint::Red.dist(data[0]);
-    let program_dist: u32 = data
-        .as_slice()
-        .windows(2)
-        .map(|w| if let [a, b] = w { a.dist(*b) } else { panic!() })
-        .sum();
+    let mut current = &Waypoint::Red;
+    let mut distance_travelled = 0u32;
 
-    first_hop + program_dist
+    for next in data {
+        distance_travelled += current.dist(*next);
+        current = next;
+    }
+
+    distance_travelled
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
