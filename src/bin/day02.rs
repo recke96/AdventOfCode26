@@ -1,6 +1,6 @@
-use std::{collections::HashMap, error::Error, fmt::Display, fs};
+use std::{error::Error, fs};
 
-#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 #[repr(u8)]
 enum Waypoint {
     Red = 0,
@@ -13,24 +13,16 @@ enum Waypoint {
 
 type Input = Vec<Waypoint>;
 
-impl Display for Waypoint {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                Waypoint::Red => "r",
-                Waypoint::Orange => "o",
-                Waypoint::Yellow => "y",
-                Waypoint::Green => "g",
-                Waypoint::Blue => "b",
-                Waypoint::Violet => "v",
-            }
-        )
-    }
-}
-
 impl Waypoint {
+    const ALL: [Waypoint; 6] = [
+        Waypoint::Red,
+        Waypoint::Orange,
+        Waypoint::Yellow,
+        Waypoint::Green,
+        Waypoint::Blue,
+        Waypoint::Violet,
+    ];
+
     #[allow(clippy::cast_sign_loss)] // Values can't go below -5 and the +6 ensurs result is positive
     fn dist(self, next: Waypoint) -> u32 {
         match (next as i32) - (self as i32) {
@@ -56,7 +48,7 @@ fn parse(input: &str) -> Result<Input, String> {
     input.chars().map(Waypoint::from_char).collect()
 }
 
-fn part1(data: &Input) -> u32 {
+fn part1(data: &[Waypoint]) -> u32 {
     let mut current = &Waypoint::Red;
     let mut distance_travelled = 0u32;
 
@@ -68,48 +60,24 @@ fn part1(data: &Input) -> u32 {
     distance_travelled
 }
 
-fn part2(data: &Input) -> u32 {
-    let mut available = HashMap::<Waypoint, u32>::new();
-    for waypoint in data {
-        *available.entry(*waypoint).or_default() += 1;
+fn part2(data: &[Waypoint]) -> u32 {
+    let mut available = [0u32; 6];
+    for &waypoint in data {
+        available[waypoint as usize] += 1;
     }
 
+    let mut current = Waypoint::Red;
     let mut distance_optimized = 0u32;
-    let mut current_opt = Some(Waypoint::Red);
-    while let Some(current) = current_opt {
-        let mut best: Option<(Waypoint, u32)> = None;
 
-        for candidate in [
-            Waypoint::Red,
-            Waypoint::Orange,
-            Waypoint::Yellow,
-            Waypoint::Green,
-            Waypoint::Blue,
-            Waypoint::Violet,
-        ] {
-            if *available.entry(candidate).or_default() == 0 {
-                // skip unavailable
-                continue;
-            }
-
-            let current_dist = current.dist(candidate);
-            if let Some((_, best_dist)) = best
-                && current_dist <= best_dist
-            {
-                // skip closer than best
-                continue;
-            }
-
-            best = Some((candidate, current_dist));
-        }
-
-        if let Some((next, next_dist)) = best {
-            available.entry(next).and_modify(|c| *c -= 1);
-            distance_optimized += next_dist;
-            current_opt = Some(next);
-        } else {
-            current_opt = None;
-        }
+    while let Some((next, next_dist)) = Waypoint::ALL
+        .into_iter()
+        .filter(|&w| available[w as usize] > 0)
+        .map(|w| (w, current.dist(w)))
+        .max_by_key(|t| t.1)
+    {
+        available[next as usize] -= 1;
+        distance_optimized += next_dist;
+        current = next;
     }
 
     distance_optimized
