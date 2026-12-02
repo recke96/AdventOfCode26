@@ -1,6 +1,6 @@
-use std::{error::Error, fmt::Display, fs};
+use std::{collections::HashMap, error::Error, fmt::Display, fs};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 #[repr(u8)]
 enum Waypoint {
     Red = 0,
@@ -68,10 +68,58 @@ fn part1(data: &Input) -> u32 {
     distance_travelled
 }
 
+fn part2(data: &Input) -> u32 {
+    let mut available = HashMap::<Waypoint, u32>::new();
+    for waypoint in data {
+        *available.entry(*waypoint).or_default() += 1;
+    }
+
+    let mut distance_optimized = 0u32;
+    let mut current_opt = Some(Waypoint::Red);
+    while let Some(current) = current_opt {
+        let mut best: Option<(Waypoint, u32)> = None;
+
+        for candidate in [
+            Waypoint::Red,
+            Waypoint::Orange,
+            Waypoint::Yellow,
+            Waypoint::Green,
+            Waypoint::Blue,
+            Waypoint::Violet,
+        ] {
+            if *available.entry(candidate).or_default() == 0 {
+                // skip unavailable
+                continue;
+            }
+
+            let current_dist = current.dist(candidate);
+            if let Some((_, best_dist)) = best
+                && current_dist <= best_dist
+            {
+                // skip closer than best
+                continue;
+            }
+
+            best = Some((candidate, current_dist));
+        }
+
+        if let Some((next, next_dist)) = best {
+            available.entry(next).and_modify(|c| *c -= 1);
+            distance_optimized += next_dist;
+            current_opt = Some(next);
+        } else {
+            current_opt = None;
+        }
+    }
+
+    distance_optimized
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day02.txt")?;
     let data = parse(input.trim())?;
     println!("part 1: {}", part1(&data));
+    println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -105,6 +153,20 @@ mod tests {
         for (input, expected) in examples {
             let data = parse(input).unwrap();
             assert_eq!(part1(&data), expected);
+        }
+    }
+
+    #[test]
+    fn part2_examples() {
+        let examples = [
+            ("rybryb", 32),
+            ("vrvbvg", 33),
+            ("groovyyoyo", 55),
+            ("roygbvroygbvroygbv", 103),
+        ];
+        for (input, expected) in examples {
+            let data = parse(input).unwrap();
+            assert_eq!(part2(&data), expected);
         }
     }
 }
