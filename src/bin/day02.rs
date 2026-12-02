@@ -25,35 +25,39 @@ impl Waypoint {
 
     #[allow(clippy::cast_sign_loss)] // Values can't go below -5 and the +6 ensurs result is positive
     fn dist(self, next: Waypoint) -> u32 {
-        match (next as i32) - (self as i32) {
+        match (next as i16) - (self as i16) {
             d @ ..=0 => (d + 6) as u32,
             d => d as u32,
         }
     }
+}
 
-    fn from_char(c: char) -> Result<Waypoint, String> {
-        match c.to_ascii_lowercase() {
+impl TryFrom<char> for Waypoint {
+    type Error = String;
+
+    fn try_from(value: char) -> Result<Self, Self::Error> {
+        match value.to_ascii_lowercase() {
             'r' => Ok(Waypoint::Red),
             'o' => Ok(Waypoint::Orange),
             'y' => Ok(Waypoint::Yellow),
             'g' => Ok(Waypoint::Green),
             'b' => Ok(Waypoint::Blue),
             'v' => Ok(Waypoint::Violet),
-            other => Err(format!("Expected one of \'roygbv\', but got {other}")),
+            other => Err(format!("Expected one of 'roygbv', but got '{other:?}'")),
         }
     }
 }
 
-fn parse(input: &str) -> Result<Input, String> {
-    input.chars().map(Waypoint::from_char).collect()
+fn parse(input: &str) -> Result<Input, <Waypoint as TryFrom<char>>::Error> {
+    input.chars().map(Waypoint::try_from).collect()
 }
 
 fn part1(data: &[Waypoint]) -> u32 {
-    let mut current = &Waypoint::Red;
+    let mut current = Waypoint::Red;
     let mut distance_travelled = 0u32;
 
-    for next in data {
-        distance_travelled += current.dist(*next);
+    for &next in data {
+        distance_travelled += current.dist(next);
         current = next;
     }
 
