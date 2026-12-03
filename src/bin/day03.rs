@@ -29,8 +29,8 @@ impl TryFrom<&str> for Grid {
 
         height += 1;
         let width = first_line.len();
-        for c in first_line.chars() {
-            data.push(c == '#');
+        for c in first_line.bytes() {
+            data.push(c == b'#');
         }
 
         for line in iter {
@@ -46,8 +46,8 @@ impl TryFrom<&str> for Grid {
                 ));
             }
 
-            for c in line.chars() {
-                data.push(c == '#');
+            for c in line.bytes() {
+                data.push(c == b'#');
             }
         }
 
