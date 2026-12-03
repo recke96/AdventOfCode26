@@ -62,15 +62,15 @@ impl TryFrom<&str> for Grid {
 fn part1(input: &Grid) -> u32 {
     let mut squares = 0u32;
 
-    for i in 0..input.width {
-        for j in 0..input.height {
-            if !input[(i, j)] {
+    for ay in 0..input.height {
+        for ax in 0..input.width {
+            if !input[(ax, ay)] {
                 continue;
             }
 
-            let max_square_side = min(input.width - i, input.height - j);
+            let max_square_side = min(input.width - ax, input.height - ay);
             for s in 1..max_square_side {
-                if input[(i + s, j)] && input[(i, j + s)] && input[(i + s, j + s)] {
+                if input[(ax + s, ay)] && input[(ax, ay + s)] && input[(ax + s, ay + s)] {
                     squares += 1;
                 }
             }
@@ -83,8 +83,8 @@ fn part1(input: &Grid) -> u32 {
 fn part2(input: &Grid) -> u32 {
     let mut squares = 0u32;
 
-    for ax in 0..input.width {
-        for ay in 0..input.height {
+    for ay in 0..input.height {
+        for ax in 0..input.width {
             if !input[(ax, ay)] {
                 continue;
             }
