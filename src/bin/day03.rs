@@ -1,4 +1,4 @@
-use std::{cmp::min, error::Error, fs, ops::Index};
+use std::{error::Error, fs, ops::Not};
 
 struct Grid {
     width: usize,
@@ -6,13 +6,21 @@ struct Grid {
     data: Vec<bool>,
 }
 
-impl Index<(usize, usize)> for Grid {
-    type Output = bool;
+impl Grid {
+    fn get(&self, sx: isize, sy: isize) -> Option<bool> {
+        if sx < 0 || sy < 0 {
+            return None;
+        }
 
-    fn index(&self, index: (usize, usize)) -> &Self::Output {
-        let (x, y) = index;
+        let x = sx.cast_unsigned();
+        let y = sy.cast_unsigned();
+
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+
         let linear = y * self.width + x;
-        &self.data[linear]
+        Some(self.data[linear])
     }
 }
 
@@ -59,19 +67,33 @@ impl TryFrom<&str> for Grid {
     }
 }
 
-fn part1(input: &Grid) -> u32 {
+fn count_squares(grid: &Grid, tilted: bool) -> u32 {
+    let max_side = grid.width.min(grid.height).cast_signed();
     let mut squares = 0u32;
 
-    for ay in 0..input.height {
-        for ax in 0..input.width {
-            if !input[(ax, ay)] {
+    for ay in 0..grid.height.cast_signed() {
+        for ax in 0..grid.width.cast_signed() {
+            if grid.get(ax, ay).is_none_or(Not::not) {
+                // starting point not a tree or not in grid - bail early
                 continue;
             }
 
-            let max_square_side = min(input.width - ax, input.height - ay);
-            for s in 1..max_square_side {
-                if input[(ax + s, ay)] && input[(ax, ay + s)] && input[(ax + s, ay + s)] {
-                    squares += 1;
+            // Find possible "sides" for the starting point
+            for sy in 0..if tilted { max_side } else { 1 } {
+                // If tilted we need to walk down else we stay in row
+                for sx in 1..max_side - sy {
+                    // For a square
+                    // A-B
+                    // | |
+                    // D-C
+                    // (sx, sy) is the vector AB
+                    // BC is the same vector turned 90° (-sy, sx)
+                    if grid.get(ax + sx, ay + sy).unwrap_or(false) // B
+                        && grid.get(ax + sx - sy, ay + sy + sx).unwrap_or(false) // C (via B)
+                        && grid.get(ax - sy, ay + sx).unwrap_or(false)
+                    {
+                        squares += 1;
+                    }
                 }
             }
         }
@@ -80,45 +102,12 @@ fn part1(input: &Grid) -> u32 {
     squares
 }
 
+fn part1(input: &Grid) -> u32 {
+    count_squares(input, false)
+}
+
 fn part2(input: &Grid) -> u32 {
-    let mut squares = 0u32;
-
-    for ay in 0..input.height {
-        for ax in 0..input.width {
-            if !input[(ax, ay)] {
-                continue;
-            }
-
-            let max_side = min(input.width, input.height);
-            for (sx, sy) in (1..max_side).flat_map(|l| (0..l).map(move |a| (l - a, a))) {
-                let bx = ax + sx;
-                let by = ay + sy;
-
-                if bx >= input.width || by >= input.height || bx < sy {
-                    continue;
-                }
-                let cx = bx - sy;
-                let cy = by + sx;
-
-                if cx >= input.width || cy >= input.height || cx < sx || cy < sy {
-                    continue;
-                }
-
-                let dx = cx - sx;
-                let dy = cy - sy;
-
-                if dx >= input.width || dy >= input.height {
-                    continue;
-                }
-
-                if input[(bx, by)] && input[(cx, cy)] && input[(dx, dy)] {
-                    squares += 1;
-                }
-            }
-        }
-    }
-
-    squares
+    count_squares(input, true)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
