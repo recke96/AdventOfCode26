@@ -80,10 +80,52 @@ fn part1(input: &Grid) -> u32 {
     squares
 }
 
+fn part2(input: &Grid) -> u32 {
+    let mut squares = 0u32;
+
+    for ax in 0..input.width {
+        for ay in 0..input.height {
+            if !input[(ax, ay)] {
+                continue;
+            }
+
+            let max_side = min(input.width, input.height);
+            for (sx, sy) in (1..max_side).flat_map(|l| (0..l).map(move |a| (l - a, a))) {
+                let bx = ax + sx;
+                let by = ay + sy;
+
+                if bx >= input.width || by >= input.height || bx < sy {
+                    continue;
+                }
+                let cx = bx - sy;
+                let cy = by + sx;
+
+                if cx >= input.width || cy >= input.height || cx < sx || cy < sy {
+                    continue;
+                }
+
+                let dx = cx - sx;
+                let dy = cy - sy;
+
+                if dx >= input.width || dy >= input.height {
+                    continue;
+                }
+
+                if input[(bx, by)] && input[(cx, cy)] && input[(dx, dy)] {
+                    squares += 1;
+                }
+            }
+        }
+    }
+
+    squares
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day03.txt")?;
     let data = Grid::try_from(input.as_str())?;
     println!("part 1: {}", part1(&data));
+    println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -110,11 +152,48 @@ mod tests {
         ];
 
         for (input, expected) in examples {
-            println!("Test:");
+            println!("Pt 1 Test:");
             print!("{input}");
 
             let grid = Grid::try_from(input).unwrap();
             let actual = part1(&grid);
+
+            println!("got {actual} ({expected})\n");
+            assert_eq!(actual, expected);
+        }
+    }
+
+    #[test]
+    fn part2_examples() {
+        let examples = [
+            ("#...#\n.....\n.....\n.....\n#...#\n", 1u32),
+            (".#...\n....#\n.....\n#....\n...#.\n", 1u32),
+            ("..#..\n.....\n#...#\n.....\n..#..\n", 1u32),
+            (
+                "....#..\n.......\n#......\n.......\n......#\n.......\n..#....\n",
+                1u32,
+            ),
+            (
+                "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#\n",
+                6u32,
+            ),
+            (
+                "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..\n",
+                6u32,
+            ),
+            ("#.###\n.##.#\n##.##\n.#.#.\n.##.#\n", 5u32),
+            (
+                "#######\n#######\n#######\n#######\n#######\n#######\n#######\n",
+                196u32,
+            ),
+        ];
+
+        for (input, expected) in examples {
+            println!("Pt 2 Test:");
+            print!("{input}");
+
+            let grid = Grid::try_from(input).unwrap();
+            let actual = part2(&grid);
 
             println!("got {actual} ({expected})\n");
             assert_eq!(actual, expected);
