@@ -32,14 +32,9 @@ fn min_loop_len(code: &[Option<Color>]) -> usize {
                 // This is also the reason for _not_ using '==', we want a matching prefix to count as well
                 match (chunk[i], pattern[i]) {
                     (None, _) => (), // chunk is wildcard so it matches any pattern color (incl. wildcard)
-                    (Some(_), None) => {
-                        // Chunk has a color, pattern is wildcard - pattern needs to commit
-                        pattern[i] = chunk[i];
-                    }
-                    (Some(cc), Some(pc)) if cc == pc => (), // chunk matches pattern, continue
-                    _ => {
-                        continue 'find_len;
-                    }
+                    (Some(_), None) => pattern[i] = chunk[i], // Chunk has a color, pattern is wildcard - pattern needs to commit
+                    (Some(cc), Some(pc)) if cc == pc => (),   // chunk matches pattern, continue
+                    _ => continue 'find_len,
                 }
             }
         }
@@ -47,6 +42,7 @@ fn min_loop_len(code: &[Option<Color>]) -> usize {
         return pattern_len;
     }
 
+    // no shorter loop found - pattern is whold code length
     code.len()
 }
 
