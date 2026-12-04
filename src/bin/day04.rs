@@ -12,13 +12,7 @@ fn parse(input: &str) -> Input {
 }
 
 fn part1(input: &Input) -> usize {
-    let mut instruction_count = 0;
-
-    for code in input {
-        instruction_count += min_loop_len(code);
-    }
-
-    instruction_count
+    input.iter().map(|c| min_loop_len(c)).sum()
 }
 
 fn part2(input: &Input) -> usize {
@@ -27,39 +21,33 @@ fn part2(input: &Input) -> usize {
 }
 
 fn min_loop_len(code: &[Option<Color>]) -> usize {
-    let mut pattern = Vec::new();
+    'find_len: for pattern_len in 1..code.len() {
+        let mut pattern = code[0..pattern_len].to_vec();
 
-    for pattern_len in 1..=code.len() {
-        let mut pattern_valid = true;
-        pattern = code[0..pattern_len].iter().collect();
-
-        'pattern_check: for chunk in code.chunks(pattern_len).skip(1) {
+        for chunk in code.chunks(pattern_len).skip(1) {
             // Part barcode into chunks of current pattern len
             // Skipping first chunk - it's the pattern itself
             for i in 0..chunk.len() {
                 // chunk.len() is <= pattern.len() (only smaller on the last maybe partal chunk)
                 // This is also the reason for _not_ using '==', we want a matching prefix to count as well
-                match (chunk[i], *pattern[i]) {
-                    (None, None | Some(_)) => (), // chunk is wildcard so it matches any pattern color (incl. wildcard)
+                match (chunk[i], pattern[i]) {
+                    (None, _) => (), // chunk is wildcard so it matches any pattern color (incl. wildcard)
                     (Some(_), None) => {
                         // Chunk has a color, pattern is wildcard - pattern needs to commit
-                        pattern[i] = &chunk[i];
+                        pattern[i] = chunk[i];
                     }
                     (Some(cc), Some(pc)) if cc == pc => (), // chunk matches pattern, continue
-                    (Some(_), Some(_)) => {
-                        pattern_valid = false;
-                        break 'pattern_check;
+                    _ => {
+                        continue 'find_len;
                     }
                 }
             }
         }
 
-        if pattern_valid {
-            break;
-        }
+        return pattern_len;
     }
 
-    pattern.len()
+    code.len()
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
