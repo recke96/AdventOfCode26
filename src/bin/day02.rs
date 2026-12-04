@@ -1,82 +1,45 @@
+use aoc_26::Color;
 use std::{error::Error, fs};
 
-#[derive(Debug, Clone, Copy)]
-#[repr(u8)]
-enum Waypoint {
-    Red = 0,
-    Orange = 1,
-    Yellow = 2,
-    Green = 3,
-    Blue = 4,
-    Violet = 5,
-}
+type Input = Vec<Color>;
 
-type Input = Vec<Waypoint>;
-
-impl Waypoint {
-    const ALL: [Waypoint; 6] = [
-        Waypoint::Red,
-        Waypoint::Orange,
-        Waypoint::Yellow,
-        Waypoint::Green,
-        Waypoint::Blue,
-        Waypoint::Violet,
-    ];
-
-    #[allow(clippy::cast_sign_loss)] // Values can't go below -5 and the +6 ensurs result is positive
-    fn dist(self, next: Waypoint) -> u32 {
-        match (next as i16) - (self as i16) {
-            d @ ..=0 => (d + 6) as u32,
-            d => d as u32,
-        }
+#[allow(clippy::cast_sign_loss)] // Values can't go below -5 and the +6 ensurs result is positive
+fn dist(from: Color, to: Color) -> u32 {
+    match (to as i16) - (from as i16) {
+        d @ ..=0 => (d + 6) as u32,
+        d => d as u32,
     }
 }
 
-impl TryFrom<char> for Waypoint {
-    type Error = String;
-
-    fn try_from(value: char) -> Result<Self, Self::Error> {
-        match value.to_ascii_lowercase() {
-            'r' => Ok(Waypoint::Red),
-            'o' => Ok(Waypoint::Orange),
-            'y' => Ok(Waypoint::Yellow),
-            'g' => Ok(Waypoint::Green),
-            'b' => Ok(Waypoint::Blue),
-            'v' => Ok(Waypoint::Violet),
-            other => Err(format!("Expected one of 'roygbv', but got '{other:?}'")),
-        }
-    }
+fn parse(input: &str) -> Result<Input, <Color as TryFrom<char>>::Error> {
+    input.chars().map(Color::try_from).collect()
 }
 
-fn parse(input: &str) -> Result<Input, <Waypoint as TryFrom<char>>::Error> {
-    input.chars().map(Waypoint::try_from).collect()
-}
-
-fn part1(data: &[Waypoint]) -> u32 {
-    let mut current = Waypoint::Red;
+fn part1(data: &[Color]) -> u32 {
+    let mut current = Color::Red;
     let mut distance_travelled = 0u32;
 
     for &next in data {
-        distance_travelled += current.dist(next);
+        distance_travelled += dist(current, next);
         current = next;
     }
 
     distance_travelled
 }
 
-fn part2(data: &[Waypoint]) -> u32 {
+fn part2(data: &[Color]) -> u32 {
     let mut available = [0u32; 6];
     for &waypoint in data {
         available[waypoint as usize] += 1;
     }
 
-    let mut current = Waypoint::Red;
+    let mut current = Color::Red;
     let mut distance_optimized = 0u32;
 
-    while let Some((next, next_dist)) = Waypoint::ALL
+    while let Some((next, next_dist)) = Color::ALL
         .into_iter()
         .filter(|&w| available[w as usize] > 0)
-        .map(|w| (w, current.dist(w)))
+        .map(|w| (w, dist(current, w)))
         .max_by_key(|t| t.1)
     {
         available[next as usize] -= 1;
@@ -102,14 +65,14 @@ mod tests {
     #[test]
     fn dist_works() {
         let examples = [
-            (Waypoint::Red, Waypoint::Orange, 1u32),
-            (Waypoint::Orange, Waypoint::Blue, 3u32),
-            (Waypoint::Blue, Waypoint::Blue, 6u32),
-            (Waypoint::Blue, Waypoint::Violet, 1u32),
-            (Waypoint::Violet, Waypoint::Blue, 5u32),
+            (Color::Red, Color::Orange, 1u32),
+            (Color::Orange, Color::Blue, 3u32),
+            (Color::Blue, Color::Blue, 6u32),
+            (Color::Blue, Color::Violet, 1u32),
+            (Color::Violet, Color::Blue, 5u32),
         ];
         for (start, next, expected) in examples {
-            assert_eq!(start.dist(next), expected);
+            assert_eq!(dist(start, next), expected);
         }
     }
 
