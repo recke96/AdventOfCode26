@@ -21,6 +21,11 @@ fn part1(input: &Input) -> usize {
     instruction_count
 }
 
+fn part2(input: &Input) -> usize {
+    let full_input = input.iter().flatten().copied().collect::<Vec<_>>();
+    min_loop_len(&full_input)
+}
+
 fn min_loop_len(code: &[Option<Color>]) -> usize {
     let mut pattern = Vec::new();
 
@@ -61,7 +66,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day04.txt")?;
     let data = parse(&input);
     println!("part 1: {}", part1(&data));
-    // println!("part 2: {}", part2(&data));
+    println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -115,5 +120,12 @@ mod tests {
         let example = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???";
         let data = parse(example);
         assert_eq!(part1(&data), 16);
+    }
+
+    #[test]
+    fn part2_example() {
+        let example = "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n";
+        let data = parse(example);
+        assert_eq!(part2(&data), 16);
     }
 }
