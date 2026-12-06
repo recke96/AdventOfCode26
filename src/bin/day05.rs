@@ -2,7 +2,7 @@ use std::{collections::HashSet, error::Error, fs, str::FromStr};
 
 use crate::Action::{Append, Backspace, Divide, Multiply, Octal, Replace};
 
-#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug)]
 enum Action {
     Append(String),
     Multiply(u32),
