@@ -8,8 +8,8 @@ enum Action {
     Multiply(u32),
     Divide(u32),
     Replace(String, String),
-    Octal(),
-    Backspace(),
+    Octal,
+    Backspace,
 }
 
 impl Action {
@@ -20,9 +20,9 @@ impl Action {
             Multiply(f) => value.parse::<u32>().map(|v| format!("{}", v * f)).unwrap(),
             Divide(q) => value.parse::<u32>().map(|v| format!("{}", v / q)).unwrap(),
             Replace(from, to) => value.replace(from.as_str(), to.as_str()),
-            Octal() => value.parse::<u32>().map(|v| format!("{v:o}")).unwrap(),
-            Backspace() if value.len() == 1 => "0".to_string(),
-            Backspace() => value[0..value.len() - 1].to_string(),
+            Octal => value.parse::<u32>().map(|v| format!("{v:o}")).unwrap(),
+            Backspace if value.len() == 1 => "0".to_string(),
+            Backspace => value[0..value.len() - 1].to_string(),
         }
     }
 }
@@ -38,8 +38,8 @@ impl FromStr for Action {
         match action.as_bytes() {
             [b'*', a @ ..] if all_digits(a) => Ok(Multiply(from_ascii_digits(a))),
             [b'/', a @ ..] if all_digits(a) => Ok(Divide(from_ascii_digits(a))),
-            [b'o', b'c', b't'] => Ok(Octal()),
-            [b'b', b'k', b's', b'p'] => Ok(Backspace()),
+            b"oct" => Ok(Octal),
+            b"bksp" => Ok(Backspace),
             _ if let Some((a, b)) = action.split_once("->") => {
                 Ok(Replace(a.to_string(), b.to_string()))
             }
@@ -71,32 +71,24 @@ fn parse(input: &str) -> Result<Input, String> {
 fn part1(input: &Input) -> u32 {
     let mut sum = 0;
     let mut seen = HashSet::new();
+    let mut discovered = vec![("0".to_string(), 1)];
 
-    let mut sum_unseen = |a: &[&Action]| {
-        let out = a.iter().fold("0".to_string(), |v, a| a.apply(&v));
-        let num = str::parse::<u32>(&out).unwrap();
-        if seen.insert(num) {
-            sum += num;
-        }
-    };
+    while let Some((value, level)) = discovered.pop() {
+        for action in input {
+            let result = action.apply(&value);
+            if result.len() > 4 {
+                // Actions with a result longer than 4 produce the previous result,
+                // since the previous result is already seen we can just continue
+                continue;
+            }
 
-    // single action
-    for i in input {
-        sum_unseen(&[i]);
-    }
+            let num = str::parse::<u32>(&result).unwrap();
+            if seen.insert(num) {
+                sum += num;
 
-    // two actions
-    for i in input {
-        for j in input {
-            sum_unseen(&[i, j]);
-        }
-    }
-
-    // three actions
-    for i in input {
-        for j in input {
-            for k in input {
-                sum_unseen(&[i, j, k]);
+                if level < 3 {
+                    discovered.push((result, level + 1));
+                }
             }
         }
     }
@@ -105,28 +97,23 @@ fn part1(input: &Input) -> u32 {
 }
 
 fn part2(input: &Input) -> u32 {
-    let mut discovered = Vec::<(String, &Action)>::new();
-
-    for action in input {
-        discovered.push(("0".to_string(), action));
-    }
-
     let mut sum = 0;
     let mut seen = HashSet::<u32>::new();
+    let mut discovered = vec!["0".to_string()];
 
-    while let Some((value, action)) = discovered.pop() {
-        let result = action.apply(&value);
-        if result.len() > 4 {
-            // Actions with a result longer than 4 produce the previous result,
-            // since the previous result is already seen we can just continue
-            continue;
-        }
+    while let Some(value) = discovered.pop() {
+        for action in input {
+            let result = action.apply(&value);
+            if result.len() > 4 {
+                // Actions with a result longer than 4 produce the previous result,
+                // since the previous result is already seen we can just continue
+                continue;
+            }
 
-        let num = str::parse::<u32>(&result).unwrap();
-        if seen.insert(num) {
-            sum += num;
-            for action in input {
-                discovered.push((result.clone(), action));
+            let num = str::parse::<u32>(&result).unwrap();
+            if seen.insert(num) {
+                sum += num;
+                discovered.push(result);
             }
         }
     }
@@ -196,24 +183,24 @@ mod tests {
 
     #[test]
     fn test_octal_once() {
-        assert_eq!(Action::Octal().apply("123"), "173");
+        assert_eq!(Action::Octal.apply("123"), "173");
     }
 
     #[test]
     fn test_octal_twice() {
-        let octal = Action::Octal();
+        let octal = Action::Octal;
         let once = octal.apply("123");
         assert_eq!(octal.apply(&once), "255");
     }
 
     #[test]
     fn test_backspace_once() {
-        assert_eq!(Action::Backspace().apply("26"), "2");
+        assert_eq!(Action::Backspace.apply("26"), "2");
     }
 
     #[test]
     fn test_backspace_twice() {
-        let backspace = Action::Backspace();
+        let backspace = Action::Backspace;
         let once = backspace.apply("26");
         assert_eq!(backspace.apply(&once), "0");
     }
