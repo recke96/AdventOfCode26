@@ -2,7 +2,7 @@ use std::{collections::HashSet, error::Error, fs, str::FromStr};
 
 use crate::Action::{Append, Backspace, Divide, Multiply, Octal, Replace};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
 enum Action {
     Append(String),
     Multiply(u32),
@@ -72,7 +72,7 @@ fn part1(input: &Input) -> u32 {
     let mut sum = 0;
     let mut seen = HashSet::new();
 
-    let mut count_unseen = |a: &[&Action]| {
+    let mut sum_unseen = |a: &[&Action]| {
         let out = a.iter().fold("0".to_string(), |v, a| a.apply(&v));
         let num = str::parse::<u32>(&out).unwrap();
         if seen.insert(num) {
@@ -82,13 +82,13 @@ fn part1(input: &Input) -> u32 {
 
     // single action
     for i in input {
-        count_unseen(&[i]);
+        sum_unseen(&[i]);
     }
 
     // two actions
     for i in input {
         for j in input {
-            count_unseen(&[i, j]);
+            sum_unseen(&[i, j]);
         }
     }
 
@@ -96,7 +96,7 @@ fn part1(input: &Input) -> u32 {
     for i in input {
         for j in input {
             for k in input {
-                count_unseen(&[i, j, k]);
+                sum_unseen(&[i, j, k]);
             }
         }
     }
@@ -105,8 +105,31 @@ fn part1(input: &Input) -> u32 {
 }
 
 fn part2(input: &Input) -> u32 {
+    let mut discovered = Vec::<(String, &Action)>::new();
+
+    for action in input {
+        discovered.push(("0".to_string(), action));
+    }
+
     let mut sum = 0;
-    // let mut seen = HashSet::new();
+    let mut seen = HashSet::<u32>::new();
+
+    while let Some((value, action)) = discovered.pop() {
+        let result = action.apply(&value);
+        if result.len() > 4 {
+            // Actions with a result longer than 4 produce the previous result,
+            // since the previous result is already seen we can just continue
+            continue;
+        }
+
+        let num = str::parse::<u32>(&result).unwrap();
+        if seen.insert(num) {
+            sum += num;
+            for action in input {
+                discovered.push((result.clone(), action));
+            }
+        }
+    }
 
     sum
 }
@@ -115,7 +138,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day05.txt")?;
     let data = parse(&input)?;
     println!("part 1: {}", part1(&data));
-    //println!("part 2: {}", part2(&data));
+    println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -199,5 +222,11 @@ mod tests {
     fn test_part1_example() {
         let input = parse("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap();
         assert_eq!(part1(&input), 4268);
+    }
+
+    #[test]
+    fn test_part2_example() {
+        let input = parse("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap();
+        assert_eq!(part2(&input), 35_332_647);
     }
 }
