@@ -26,11 +26,11 @@ impl Coord {
 
 impl Display for Coord {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "({}, {})", self.x, self.y)
+        write!(f, "{},{}", self.x, self.y)
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LocationSpec<'a> {
     Absolute(Coord),
     Relative(&'a str, Coord),
@@ -91,24 +91,15 @@ fn part1(input: &Input) -> Option<Coord> {
 }
 
 fn find_coord<'a>(id: &'a str, specs: &mut Input<'a>) -> Option<Coord> {
-    let spec = specs.get(id)?.clone();
+    let spec = *specs.get(id)?;
+    let coord = match spec {
+        Absolute(coord) => return Some(coord),
+        Relative(to, rel_coord) => find_coord(to, specs)?.add(rel_coord),
+        Between(a, b) => find_coord(a, specs)?.midpoint(find_coord(b, specs)?),
+    };
 
-    match spec {
-        Absolute(coord) => Some(coord),
-        Relative(to, rel_coord) => {
-            let to_coord = find_coord(to, specs)?;
-            let coord = to_coord.add(rel_coord);
-            specs.insert(id, Absolute(coord));
-            Some(coord)
-        }
-        Between(a, b) => {
-            let a_coord = find_coord(a, specs)?;
-            let b_coord = find_coord(b, specs)?;
-            let coord = a_coord.midpoint(b_coord);
-            specs.insert(id, Absolute(coord));
-            Some(coord)
-        }
-    }
+    specs.insert(id, Absolute(coord));
+    Some(coord)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
