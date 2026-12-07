@@ -16,13 +16,6 @@ impl Coord {
         }
     }
 
-    fn sub(self, other: Coord) -> Coord {
-        Coord {
-            x: self.x - other.x,
-            y: self.y - other.y,
-        }
-    }
-
     fn midpoint(self, other: Coord) -> Coord {
         Coord {
             x: self.x.midpoint(other.x),
@@ -54,10 +47,10 @@ impl Display for LocationSpec<'_> {
     }
 }
 
-type Input<'a> = HashMap<&'a str, Vec<LocationSpec<'a>>>;
+type Input<'a> = HashMap<&'a str, LocationSpec<'a>>;
 
 fn parse(input: &str) -> Result<Input<'_>, Box<dyn Error>> {
-    let mut specs = HashMap::<&str, Vec<_>>::new();
+    let mut specs = HashMap::new();
 
     for l in input.lines() {
         // instructions start with "<id> is "
@@ -69,13 +62,13 @@ fn parse(input: &str) -> Result<Input<'_>, Box<dyn Error>> {
             let x = x_str.parse::<i64>()?;
             let y = y_str.parse::<i64>()?;
 
-            specs.entry(id).or_default().push(Absolute(Coord { x, y }));
+            specs.insert(id, Absolute(Coord { x, y }));
         }
         // midpoint location "between <id> and <id>"
         else if let Some(mid) = spec.strip_prefix("between ") {
             let (a_id, b_id) = mid.split_once(" and ").ok_or("failed to parse midpoint")?;
 
-            specs.entry(id).or_default().push(Between(a_id, b_id));
+            specs.insert(id, Between(a_id, b_id));
         }
         // relative location "[+-]x,[+-]y from <id>"
         else if let Some((rel, from)) = spec.split_once(" from ") {
@@ -83,10 +76,7 @@ fn parse(input: &str) -> Result<Input<'_>, Box<dyn Error>> {
             let x = x_str.parse::<i64>()?;
             let y = y_str.parse::<i64>()?;
 
-            specs
-                .entry(id)
-                .or_default()
-                .push(Relative(from, Coord { x, y }));
+            specs.insert(id, Relative(from, Coord { x, y }));
         } else {
             Err(format!("unexpected location spec '{spec}'"))?;
         }
@@ -100,91 +90,23 @@ fn part1(input: &Input) -> Option<Coord> {
     find_coord("SHOVEL", &mut memo)
 }
 
-fn part2(input: &Input) -> Option<Coord> {
-    let (&x_by_id, &x_by_spec) = input
-        .iter()
-        .flat_map(|(id, specs)| specs.iter().map(move |s| (id, s)))
-        .find(|(_, s)| matches!(s, Relative("X", _) | Between("X", _) | Between(_, "X")))?;
-
-    let mut memo = input.clone();
-    let x_by_id_coords = find_coord(x_by_id, &mut memo)?;
-
-    if let Relative(_, c) = x_by_spec {
-        return Some(x_by_id_coords.sub(c));
-    } else if let Between(a, b) = x_by_spec {
-        let other = if a == "X" { b } else { a };
-        let other_coords = find_coord(other, &mut memo)?;
-
-        return Some(x_by_id_coords.add(x_by_id_coords.sub(other_coords)));
-    }
-
-    None
-}
-
 fn find_coord<'a>(id: &'a str, specs: &mut Input<'a>) -> Option<Coord> {
-    if let Some(id_specs) = specs.get(id) {
-        // "Happy" path - coordinates are directly spec'd
+    let spec = *specs.get(id)?;
+    let coord = match spec {
+        Absolute(coord) => return Some(coord),
+        Relative(to, rel_coord) => find_coord(to, specs)?.add(rel_coord),
+        Between(a, b) => find_coord(a, specs)?.midpoint(find_coord(b, specs)?),
+    };
 
-        if let Some(Absolute(coord)) = id_specs.iter().find(|s| matches!(s, Absolute(_))) {
-            return Some(*coord);
-        }
-
-        for spec in id_specs.clone() {
-            if let Some(coord) = match spec {
-                Absolute(coord) => return Some(coord),
-                Relative(to, rel_coord) => find_coord(to, specs).map(|c| c.add(rel_coord)),
-                Between(a, b) => find_coord(a, specs)
-                    .zip(find_coord(b, specs))
-                    .map(|(ac, bc)| ac.midpoint(bc)),
-            } {
-                specs.entry(id).or_default().push(Absolute(coord));
-                return Some(coord);
-            }
-        }
-
-        return None;
-    }
-
-    // indirectly spec'd
-    let indirect_specs = specs
-        .iter()
-        .flat_map(|(id, specs)| specs.iter().map(move |s| (*id, *s)))
-        .filter(|(_, s)| match s {
-            Absolute(_) => false,
-            Relative(a, _) => *a == id,
-            Between(a, b) => *a == id || *b == id,
-        })
-        .collect::<Vec<_>>();
-
-    for (indirect_by, indirect_spec) in indirect_specs {
-        let indirect_by_coords = find_coord(indirect_by, specs)?;
-
-        let coord = if let Relative(_, c) = indirect_spec {
-            indirect_by_coords.sub(c)
-        } else if let Between(a, b) = indirect_spec {
-            let other = if a == id { b } else { a };
-            let other_coords = find_coord(other, specs)?;
-
-            indirect_by_coords.add(indirect_by_coords.sub(other_coords))
-        } else {
-            continue;
-        };
-
-        specs.entry(id).or_default().push(Absolute(coord));
-        return Some(coord);
-    }
-
-    None
+    specs.insert(id, Absolute(coord));
+    Some(coord)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day07.txt")?;
     let data = parse(&input)?;
     println!("part 1: {}", part1(&data).ok_or("couldn't find SHOVEL")?);
-    println!(
-        "part 2: {}",
-        part2(&data).ok_or("couldn't find X hidden in spec")?
-    );
+    // println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -198,21 +120,21 @@ mod tests {
     fn test_parse_abs() {
         let map = parse("A is at 10606,13707").expect("to be able to parse");
         let result = map.get("A").expect("A to be in result");
-        assert_eq!(*result, vec![Absolute(Coord { x: 10606, y: 13707 })]);
+        assert_eq!(*result, Absolute(Coord { x: 10606, y: 13707 }));
     }
 
     #[test]
     fn test_parse_rel() {
         let map = parse("B is +17,-161 from A").expect("to be able to parse");
         let result = map.get("B").expect("B to be in result");
-        assert_eq!(*result, vec![Relative("A", Coord { x: 17, y: -161 })]);
+        assert_eq!(*result, Relative("A", Coord { x: 17, y: -161 }));
     }
 
     #[test]
     fn test_parse_between() {
         let map = parse("SHOVEL is between F and C").expect("to be able to parse");
         let result = map.get("SHOVEL").expect("SHOVEL to be in result");
-        assert_eq!(*result, vec![Between("F", "C")]);
+        assert_eq!(*result, Between("F", "C"));
     }
 
     #[test]
