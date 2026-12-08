@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque, hash_map::Entry},
     error::Error,
     fmt::Display,
     fs,
@@ -52,7 +52,7 @@ fn part1(input: &Graph) -> u32 {
     *graph.keys().next().unwrap()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Coord {
     x: i64,
     y: i64,
@@ -106,7 +106,7 @@ fn part2(input: &Graph) -> String {
 }
 
 fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<Vec<Coord>> {
-    let distances = bases.map(|(id, _)| manhattan_distance(input, id, target).unwrap());
+    let distances = manhattan_distances(input, target);
 
     // rotate coordinate system so we can use the identity |a| + |b| = max(|a+b|, |a-b|)
     let rotated = bases.map(|(_, point)| point.rotate());
@@ -123,8 +123,10 @@ fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<V
     let vertical =
         (low_v..=high_v).flat_map(|v| [RotCoord { u: low_u, v }, RotCoord { u: high_u, v }]);
 
-    let mut found = HashSet::new();
-    for c in horizontal.chain(vertical) {
+    let candidates = HashSet::<RotCoord>::from_iter(horizontal.chain(vertical));
+    let mut found = vec![];
+
+    for c in candidates {
         if (c.u + c.v).rem_euclid(2) != 0 {
             // would not be a integer point when rotated back
             continue;
@@ -137,27 +139,38 @@ fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<V
             continue;
         }
 
-        found.insert(c);
+        found.push(c.rotate_back());
     }
 
-    Some(found.into_iter().map(RotCoord::rotate_back).collect())
+    Some(found)
 }
 
-fn manhattan_distance(graph: &Graph, from: u32, to: u32) -> Option<i64> {
-    let mut discovered = VecDeque::new();
-    discovered.push_back((from, 0i64));
+fn manhattan_distances(graph: &Graph, from: u32) -> [i64; 3] {
+    let mut goals = [None; 3];
 
-    while let Some((node, d)) = discovered.pop_front() {
-        if node == to {
-            return Some(d);
-        }
+    let mut distances = HashMap::<u32, i64>::from([(from, 0)]);
+    let mut discovered = VecDeque::from([from]);
 
-        for &n in graph.get(&node).unwrap() {
-            discovered.push_back((n, d + 1));
+    while let Some(node) = discovered.pop_front() {
+        if let Some(&d) = distances.get(&node) {
+            if (1u32..=3u32).contains(&node) {
+                goals[node as usize - 1] = Some(d);
+            }
+
+            if goals.iter().all(Option::is_some) {
+                break;
+            }
+
+            for &n in graph.get(&node).unwrap() {
+                if let Entry::Vacant(e) = distances.entry(n) {
+                    e.insert(d + 1);
+                    discovered.push_back(n);
+                }
+            }
         }
     }
 
-    None
+    goals.map(Option::unwrap)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
