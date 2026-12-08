@@ -81,6 +81,12 @@ impl RotCoord {
             y: (self.u - self.v) / 2,
         }
     }
+
+    fn distance(self, other: RotCoord) -> i64 {
+        let du = (self.u - other.u).abs();
+        let dv = (self.v - other.v).abs();
+        du.max(dv)
+    }
 }
 
 impl Display for Coord {
@@ -106,12 +112,14 @@ fn part2(input: &Graph) -> String {
 }
 
 fn trilaterate<const N: usize>(input: &Graph, bases: [(u32, Coord); N], target: u32) -> Vec<Coord> {
+    const { assert!(N > 0, "need at least one base") };
+
     let distances = manhattan_distances(input, target, bases.map(|(id, _)| id));
 
     // rotate coordinate system so we can use the identity |a| + |b| = max(|a+b|, |a-b|)
     let rotated = bases.map(|(_, point)| point.rotate());
 
-    // create box bounds where points u,v with low_u <= u <= high_u and low_v <= v <= high_v are _no farther_ than d_i (i = [1,2,3])
+    // create box bounds where points u,v with low_u <= u <= high_u and low_v <= v <= high_v are _no farther_ than d_i (i < N)
     // unwraping because min/max can't fail since the iterators are never empty
     let low_u = (0..N).map(|i| rotated[i].u - distances[i]).max().unwrap();
     let high_u = (0..N).map(|i| rotated[i].u + distances[i]).min().unwrap();
@@ -124,7 +132,7 @@ fn trilaterate<const N: usize>(input: &Graph, bases: [(u32, Coord); N], target: 
     let vertical =
         (low_v..=high_v).flat_map(|v| [RotCoord { u: low_u, v }, RotCoord { u: high_u, v }]);
 
-    let candidates = HashSet::<RotCoord>::from_iter(horizontal.chain(vertical));
+    let candidates = horizontal.chain(vertical).collect::<HashSet<_>>();
     let mut found = vec![];
 
     for c in candidates {
@@ -133,14 +141,10 @@ fn trilaterate<const N: usize>(input: &Graph, bases: [(u32, Coord); N], target: 
             continue;
         }
 
-        let matches = // check distances to all base points match utilizing the rotated identity
-            (0..N).all(|i| (c.u - rotated[i].u).abs().max((c.v - rotated[i].v).abs()) == distances[i]);
-
-        if !matches {
-            continue;
+        // check distances to all base points match utilizing the rotated identity
+        if (0..N).all(|i| c.distance(rotated[i]) == distances[i]) {
+            found.push(c.rotate_back());
         }
-
-        found.push(c.rotate_back());
     }
 
     found
