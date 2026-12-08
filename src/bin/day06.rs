@@ -99,23 +99,24 @@ fn part2(input: &Graph) -> String {
         ],
         2026,
     )
-    .unwrap()
     .iter()
     .map(Coord::to_string)
-    .fold(String::new(), |s, c| format!("{s}; {c}"))
+    .collect::<Vec<_>>()
+    .join("; ")
 }
 
-fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<Vec<Coord>> {
-    let distances = manhattan_distances(input, target);
+fn trilaterate<const N: usize>(input: &Graph, bases: [(u32, Coord); N], target: u32) -> Vec<Coord> {
+    let distances = manhattan_distances(input, target, bases.map(|(id, _)| id));
 
     // rotate coordinate system so we can use the identity |a| + |b| = max(|a+b|, |a-b|)
     let rotated = bases.map(|(_, point)| point.rotate());
 
     // create box bounds where points u,v with low_u <= u <= high_u and low_v <= v <= high_v are _no farther_ than d_i (i = [1,2,3])
-    let low_u = (0..3).map(|i| rotated[i].u - distances[i]).max()?;
-    let high_u = (0..3).map(|i| rotated[i].u + distances[i]).min()?;
-    let low_v = (0..3).map(|i| rotated[i].v - distances[i]).max()?;
-    let high_v = (0..3).map(|i| rotated[i].v + distances[i]).min()?;
+    // unwraping because min/max can't fail since the iterators are never empty
+    let low_u = (0..N).map(|i| rotated[i].u - distances[i]).max().unwrap();
+    let high_u = (0..N).map(|i| rotated[i].u + distances[i]).min().unwrap();
+    let low_v = (0..N).map(|i| rotated[i].v - distances[i]).max().unwrap();
+    let high_v = (0..N).map(|i| rotated[i].v + distances[i]).min().unwrap();
 
     // walk the box perimeter by fixing one coordinate (low & high each)
     let horizontal =
@@ -133,7 +134,7 @@ fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<V
         }
 
         let matches = // check distances to all base points match utilizing the rotated identity
-            (0..3).all(|i| (c.u - rotated[i].u).abs().max((c.v - rotated[i].v).abs()) == distances[i]);
+            (0..N).all(|i| (c.u - rotated[i].u).abs().max((c.v - rotated[i].v).abs()) == distances[i]);
 
         if !matches {
             continue;
@@ -142,35 +143,38 @@ fn trilaterate(input: &Graph, bases: [(u32, Coord); 3], target: u32) -> Option<V
         found.push(c.rotate_back());
     }
 
-    Some(found)
+    found
 }
 
-fn manhattan_distances(graph: &Graph, from: u32) -> [i64; 3] {
-    let mut goals = [None; 3];
+fn manhattan_distances<const N: usize>(graph: &Graph, from: u32, goals: [u32; N]) -> [i64; N] {
+    let mut found = [None; N];
+    let mut remaining = N;
 
     let mut distances = HashMap::<u32, i64>::from([(from, 0)]);
     let mut discovered = VecDeque::from([from]);
 
     while let Some(node) = discovered.pop_front() {
-        if let Some(&d) = distances.get(&node) {
-            if (1u32..=3u32).contains(&node) {
-                goals[node as usize - 1] = Some(d);
-            }
+        let d = distances[&node];
 
-            if goals.iter().all(Option::is_some) {
-                break;
+        for i in 0..N {
+            if found[i].is_none() && node == goals[i] {
+                found[i] = Some(d);
+                remaining -= 1;
             }
+        }
+        if remaining == 0 {
+            break;
+        }
 
-            for &n in graph.get(&node).unwrap() {
-                if let Entry::Vacant(e) = distances.entry(n) {
-                    e.insert(d + 1);
-                    discovered.push_back(n);
-                }
+        for &n in &graph[&node] {
+            if let Entry::Vacant(e) = distances.entry(n) {
+                e.insert(d + 1);
+                discovered.push_back(n);
             }
         }
     }
 
-    goals.map(Option::unwrap)
+    found.map(Option::unwrap)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -206,7 +210,7 @@ mod tests {
                 ],
                 7
             ),
-            Some(vec![Coord { x: 12, y: 22 }])
+            vec![Coord { x: 12, y: 22 }]
         );
     }
 }
