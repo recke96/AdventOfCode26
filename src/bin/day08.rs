@@ -31,27 +31,54 @@ fn parse(input: &str) -> Result<PasswordParams<'_>, Box<dyn Error>> {
 }
 
 fn part1(input: &PasswordParams<'_>) -> String {
-    let mut expansion = input.seed.as_bytes().to_vec(); // assumes ascii
-    let mut n = 0usize;
+    expand_pwd(input.seed, input.start, input.len)
+}
 
-    while expansion.len() < input.start + input.len {
-        let offset = n;
-        n += 1;
-        let prev_len = expansion.len();
+fn part2(input: &PasswordParams<'_>) -> String {
+    expand_pwd(input.seed, input.start + 100_000_000_000_000, input.len)
+}
 
-        expansion.extend_from_within(offset..offset + n);
-        expansion[prev_len..].reverse();
+fn expand_pwd(seed: &str, start: usize, len: usize) -> String {
+    let seed_bytes = seed.as_bytes();
+    (start..start + len)
+        .map(|i| seed_bytes[trace_idx(seed_bytes.len(), i) - 1] as char)
+        .collect()
+}
+
+fn trace_idx(seed_len: usize, idx: usize) -> usize {
+    let mut trace = idx;
+
+    while trace > seed_len {
+        let n = find_n(seed_len, trace);
+        trace = len_n(seed_len, n) + n - trace;
     }
 
-    unsafe { str::from_utf8_unchecked(&expansion[input.start - 1..input.start + input.len - 1]) }
-        .to_owned()
+    trace
+}
+
+fn find_n(seed_len: usize, idx: usize) -> usize {
+    let mut n = 0isize;
+    let mut c = idx.cast_signed();
+    while c > seed_len.cast_signed() {
+        n += 1;
+        c -= n;
+    }
+
+    n.cast_unsigned()
+}
+
+fn len_n(seed_len: usize, n: usize) -> usize {
+    // each step n produces n characters
+    // sum of 0..n = n(n+1)/2
+    // so total len is seed_len + n(n+1)/2
+    seed_len + n * (n + 1) / 2
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let input = fs::read_to_string("inputs/day08.txt")?;
     let data = parse(&input)?;
     println!("part 1: {}", part1(&data));
-    // println!("part 2: {}", part2(&data));
+    println!("part 2: {}", part2(&data));
     Ok(())
 }
 
@@ -83,5 +110,22 @@ Password length: 8
         let params = parse(EXAMPLE).unwrap();
         let pwd = part1(&params);
         assert_eq!(pwd, "dceacbed");
+    }
+
+    #[test]
+    fn test_part2_example() {
+        let params = parse(EXAMPLE).unwrap();
+        let pwd = part2(&params);
+        assert_eq!(pwd, "edebcaac");
+    }
+
+    #[test]
+    fn test_find_n_11() {
+        assert_eq!(find_n(5, 70), 11);
+    }
+
+    #[test]
+    fn test_find_n_10() {
+        assert_eq!(find_n(5, 60), 10);
     }
 }
