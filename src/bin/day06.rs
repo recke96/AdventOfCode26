@@ -40,8 +40,8 @@ fn part1(input: &Graph) -> u32 {
     while graph.len() > 1 {
         let to_remove = graph
             .iter()
-            .filter(|node| node.1.len() != 4)
-            .map(|node| *node.0)
+            .filter(|(_, n)| n.len() != 4)
+            .map(|(&id, _)| id)
             .collect::<Vec<_>>();
 
         for id in to_remove {
