@@ -196,7 +196,7 @@ fn deduce_traces(grid: &mut Grid) {
     }
 }
 
-fn deduce_fully(board: &mut Grid) {
+fn deduce_deterministically(board: &mut Grid) {
     let mut open = board
         .data
         .iter()
@@ -219,9 +219,7 @@ fn deduce_fully(board: &mut Grid) {
     }
 }
 
-fn part1(grid: &mut Grid) -> usize {
-    deduce_fully(grid);
-
+fn print_us(grid: &Grid) -> usize {
     let mut print_us = 0usize;
     for y in 0..grid.height.cast_signed() {
         for x in 0..grid.width.cast_signed() {
@@ -241,6 +239,11 @@ fn part1(grid: &mut Grid) -> usize {
     }
 
     print_us
+}
+
+fn part1(grid: &mut Grid) -> usize {
+    deduce_deterministically(grid);
+    print_us(grid)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -276,7 +279,7 @@ mod tests {
     fn test_deduction_example() {
         let mut grid = example();
 
-        deduce_fully(&mut grid);
+        deduce_deterministically(&mut grid);
 
         assert_eq!(grid.get(0, 0), Some(Tile::BottomRight));
         assert_eq!(grid.get(1, 0), Some(Tile::Horizontal));
